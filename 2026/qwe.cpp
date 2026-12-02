@@ -45,19 +45,24 @@ vector<string> read_lines() {
 	return res;
 }
 
+const string road = "roygbv";
+
 int main() {
-	auto a = read_ints();
-	map<int, int> M;
-	for (int x : a) {
-		M[x] += 1;
+	string s;
+	cin >> s;
+	sort(all(s), [&](auto c, auto d) {
+		return ((int)road.find(c) + 5) % 6 > ((int)road.find(d) + 5) % 6;
+	});
+	int cur = 0;
+	for (char c : s) {
+		int rem = road.find(c);
+		rem += cur / 6 * 6;
+		if (rem <= cur) {
+			rem += 6;
+		}
+		cur = rem;
 	}
-	vector<pair<int, int>> cnt;
-	for (auto [k, v] : M) {
-		cnt.push_back({v, k});
-	}
-	sort(all(cnt));
-	assert(cnt[2].first != cnt[3].first);
-	cout << cnt[0].second * cnt[1].second * cnt[2].second << "\n";
+	cout << cur << "\n";
 
 	return 0;
 }
