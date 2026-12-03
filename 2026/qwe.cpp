@@ -45,24 +45,27 @@ vector<string> read_lines() {
 	return res;
 }
 
-const string road = "roygbv";
-
 int main() {
+	vector<string> a;
 	string s;
-	cin >> s;
-	sort(all(s), [&](auto c, auto d) {
-		return ((int)road.find(c) + 5) % 6 > ((int)road.find(d) + 5) % 6;
-	});
-	int cur = 0;
-	for (char c : s) {
-		int rem = road.find(c);
-		rem += cur / 6 * 6;
-		if (rem <= cur) {
-			rem += 6;
-		}
-		cur = rem;
+	while (cin >> s) {
+		a.push_back(s);
 	}
-	cout << cur << "\n";
+	const int n = a.size();
+	const int m = a[0].size();
+	int ans = 0;
+	for (int dx = 1; dx < n; ++dx) {
+		for (int dy = 0; dx + dy < min(n, m); ++dy) {
+			for (int cx = 0; cx + dx + dy < n; ++cx) {
+				for (int cy = 0; cy + dx + dy < m; ++cy) {
+					int x = cx + dy;
+					int y = cy;
+					ans += a[x][y] == '#' && a[x + dx][y + dy] == '#' && a[x + dx - dy][y + dy + dx] == '#' && a[x - dy][y + dx] == '#';
+				}
+			}
+		}
+	}
+	cout << ans << "\n";
 
 	return 0;
 }
