@@ -151,14 +151,16 @@ vector<int> bad_dists(vector<int> p, vector<int> q) {
 	return res;
 }
 
+const string alphabet = "rgvboy";
+
 int f(const string& s) {
 	const int n = s.length();
 	vector<int> bad(n);
-	for (int bit = 0; bit < 5; ++bit) {
+	for (int bit = 0; bit < 3; ++bit) {
 		vector<int> p(n), q(n);
 		for (int i = 0; i < n; ++i) {
 			if (s[i] != '?') {
-				(((s[i] - 'a') & (1 << bit)) ? p : q)[i] = 1;
+				(((int)alphabet.find(s[i]) & (1 << bit)) ? p : q)[i] = 1;
 			}
 		}
 		auto tmp = bad_dists(p, q);
