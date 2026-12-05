@@ -45,149 +45,86 @@ vector<string> read_lines() {
 	return res;
 }
 
-constexpr int mod = 998'244'353;
+struct Button {
+	char type;
+	int a, b;
+};
 
-int sum(int x, int y) {
-	x += y;
-	if (x >= mod) {
-		x -= mod;
-	}
-	return x;
-}
-
-int dif(int x, int y) {
-	x -= y;
-	if (x < 0) {
-		x += mod;
-	}
-	return x;
-}
-
-int prod(int x, int y) {
-	return 1ll * x * y % mod;
-}
-
-int pw(int a, int b) {
-	int res = 1;
-	while (b) {
-		if (b & 1) {
-			res = prod(res, a);
-		}
-		b >>= 1;
-		a = prod(a, a);
-	}
-	return res;
-}
-
-void fft(vector<int>& a) {
-	const int n = a.size();
-	{
-		vector<int> br(n);
-		for (int i = 1; i < n; ++i) {
-			br[i] = br[i & (i - 1)] | (n >> (1 + __builtin_ctz(i)));
-		}
-		for (int i = 0; i < n; ++i) {
-			if (i < br[i]) {
-				swap(a[i], a[br[i]]);
+int f(int x, const Button& btn) {
+	if (btn.type == 'a') {
+		return stoi(to_string(x) + to_string(btn.a));
+	} else if (btn.type == '*') {
+		return x * btn.a;
+	} else if (btn.type == '/') {
+		return x / btn.a;
+	} else if (btn.type == 'r') {
+		assert(btn.a < 10);
+		assert(btn.b < 10);
+		auto s = to_string(x);
+		for (char& c : s) {
+			if (c == '0' + btn.a) {
+				c = '0' + btn.b;
 			}
 		}
-	}
-	for (int len = 1; len < n; len <<= 1) {
-		const auto root = pw(3, (mod - 1) / (2 * len));
-		for (int start = 0; start < n; start += 2 * len) {
-			int cur = 1;
-			for (int i = 0; i < len; ++i) {
-				auto x = a[start + i], y = prod(a[start + len + i], cur);
-				a[start + i] = sum(x, y);
-				a[start + len + i] = dif(x, y);
-				cur = prod(cur, root);
-			}
+		return stoi(s);
+	} else if (btn.type == '8') {
+		int cur = 1;
+		int res = 0;
+		while (x) {
+			res += cur * (x % 8);
+			x /= 8;
+			cur *= 10;
 		}
+		return res;
+	} else if (btn.type == '<') {
+		return x / 10;
+	} else {
+		assert(false);
 	}
-}
-
-void ifft(vector<int>& a) {
-	const int n = a.size();
-	fft(a);
-	const int denom = pw(n, mod - 2);
-	reverse(1 + all(a));
-	for (auto& x : a) {
-		x = prod(x, denom);
-	}
-}
-
-vector<int> mult(vector<int>& p, vector<int>& q) {
-	const int n = p.size();
-	const int n2 = 1 << (33 - __builtin_clz(n - 1));
-	p.resize(n2);
-	q.resize(n2);
-	fft(p);
-	fft(q);
-	for (int i = 0; i < n2; ++i) {
-		p[i] = prod(p[i], q[i]);
-	}
-	ifft(p);
-	p.resize(2 * n - 1);
-	return p;
-}
-
-vector<int> bad_dists(vector<int> p, vector<int> q) {
-	assert(p.size() == q.size());
-	const int n = p.size();
-	reverse(all(q));
-	auto r = mult(p, q);
-	p.assign(n, 0);
-	for (int i = 0; i < 2 * n - 1; ++i) {
-		if (r[i] != 0) {
-			p[abs(i - (n - 1))] = 1;
-		}
-	}
-	vector<int> res;
-	for (int i = 1; i < n; ++i) {
-		if (p[i]) {
-			res.push_back(i);
-		}
-	}
-	return res;
-}
-
-const string alphabet = "rgvboy";
-
-int f(const string& s) {
-	const int n = s.length();
-	vector<int> bad(n);
-	for (int bit = 0; bit < 3; ++bit) {
-		vector<int> p(n), q(n);
-		for (int i = 0; i < n; ++i) {
-			if (s[i] != '?') {
-				(((int)alphabet.find(s[i]) & (1 << bit)) ? p : q)[i] = 1;
-			}
-		}
-		auto tmp = bad_dists(p, q);
-		for (int i : tmp) {
-			bad[i] = 1;
-		}
-	}
-	for (int i = 1; i < n; ++i) {
-		for (int j = i + i; j < n; j += i) {
-			bad[i] |= bad[j];
-		}
-	}
-	for (int i = 1; i < n; ++i) {
-		if (!bad[i]) {
-			return i;
-		}
-	}
-	return n;
 }
 
 int main() {
-	string s, tot;
+	vector<Button> btns;
+	string s;
 	while (cin >> s) {
-		tot += s;
+		assert(s[0] == '[');
+		s = s.substr(1, (int)s.size() - 2);
+		if (s[0] == '*') {
+			btns.push_back({'*', stoi(s.substr(1)), 0});
+		} else if (s[0] == '/') {
+			btns.push_back({'/', stoi(s.substr(1)), 0});
+		} else if (s == "oct") {
+			btns.push_back({'8', 0, 0});
+		} else if (s == "bksp") {
+			btns.push_back({'<', 0, 0});
+		} else if (s.find('-') != string::npos) {
+			int i = s.find('-');
+			btns.push_back({'r', stoi(s.substr(0, i)), stoi(s.substr(i + 2))});
+		} else {
+			btns.push_back({'a', stoi(s), 0});
+		}
 	}
-	cerr << tot.size() << "\n";
-	cout << f(tot) << "\n";
+
+	set<int> can = {0};
+	set<int> last = can;
+	while (!last.empty()) {
+		set<int> nx;
+		for (int x : last) {
+			for (const auto& b : btns) {
+				int y = f(x, b);
+				if (y <= 9999 && !can.contains(y)) {
+					can.insert(y);
+					nx.insert(y);
+				}
+			}
+		}
+		nx.swap(last);
+	}
+	int sum = 0;
+	for (int x : can) {
+		sum += x;
+	}
+	cout << sum << "\n";
 
 	return 0;
 }
