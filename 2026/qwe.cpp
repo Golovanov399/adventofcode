@@ -1,6 +1,8 @@
 #include <bits/stdc++.h>
 #include <cassert>
 
+#include "lib/math/matrix/rect.h"
+
 #define all(x) (x).begin(), (x).end()
 
 using namespace std;
@@ -45,124 +47,91 @@ vector<string> read_lines() {
 	return res;
 }
 
+struct Cond {
+	string a, b, c;
+	int dx, dy;
+	int rem;
+};
+
+pair<int, int> f(const string& s) {
+	const int i = s.find(',');
+	return {stoi(s.substr(0, i)), stoi(s.substr(i + 1))};
+}
+
 int main() {
-	vector<vector<int>> a;
-	string s;
-	while (cin >> s) {
-		int i = s.find('-');
-		int u = stoi(s.substr(0, i));
-		if ((int)a.size() <= u) {
-			a.resize(u + 1);
-		}
-		s = s.substr(i + 1);
-		while (s.find(',') != string::npos) {
-			i = s.find(',');
-			int v = stoi(s.substr(0, i));
-			s = s.substr(i + 1);
-			if ((int)a.size() <= v) {
-				a.resize(v + 1);
+	map<string, pair<int, int>> coords;
+	vector<Cond> conds;
+	map<string, vector<int>> occurs;
+
+	{
+		string s;
+		while (cin >> s) {
+			auto name = s;
+			cin >> s;
+			assert(s == "is");
+			cin >> s;
+			if (s == "at") {
+				cin >> s;
+				coords[name] = f(s);
+			} else if (s == "between") {
+				string a, b;
+				cin >> a >> s >> b;
+				assert(s == "and");
+				occurs[a].push_back(conds.size());
+				occurs[name].push_back(conds.size());
+				occurs[b].push_back(conds.size());
+				conds.push_back({a, name, b, 0, 0, 3});
+			} else {
+				auto [x, y] = f(s);
+				cin >> s;
+				assert(s == "from");
+				cin >> s;
+				occurs[name].push_back(conds.size());
+				occurs[s].push_back(conds.size());
+				conds.push_back({s, name, "", x, y, 2});
 			}
-			a[u].push_back(v);
-			assert(find(all(a[v]), u) == a[v].end());
-			a[v].push_back(u);
 		}
-		int v = stoi(s);
-		if ((int)a.size() <= v) {
-			a.resize(v + 1);
-		}
-		a[u].push_back(v);
-		assert(find(all(a[v]), u) == a[v].end());
-		a[v].push_back(u);
 	}
 
-	const int n = a.size();
-	vector<int> corners;
-	for (int i = 0; i < n; ++i) {
-		if ((int)a[i].size() == 2) {
-			corners.push_back(i);
-		}
+	vector<string> all_names;
+	for (const auto& p : occurs) {
+		all_names.push_back(p.first);
 	}
-	auto get_dist = [&](int v) {
-		vector<int> d(n, -1);
-		d[v] = 0;
-		vector<int> q = {v};
-		for (int i = 0; i < (int)q.size(); ++i) {
-			int u = q[i];
-			for (int x : a[u]) {
-				if (d[x] == -1) {
-					d[x] = d[u] + 1;
-					q.push_back(x);
-				}
-			}
-		}
-		return d;
+	auto get_idx = [&](const string& s) {
+		return lower_bound(all(all_names), s) - all_names.begin();
 	};
-	vector<vector<int>> ds;
-	for (int c : corners) {
-		ds.push_back(get_dist(c));
+	const int n = all_names.size();
+	const int sz = conds.size() + coords.size();
+	vector<vector<double>> A(sz, vector<double>(n, 0));
+	vector<double> Bx(sz), By(sz);
+	int cur = 0;
+	for (const auto& [k, p] : coords) {
+		A[cur][get_idx(k)] = 1;
+		Bx[cur] = p.first;
+		By[cur] = p.second;
+		++cur;
 	}
-	const int side = round(sqrt(count_if(all(a), [](auto v) { return !v.empty(); }))) - 1;
-	if (ds[0][corners[1]] != side) {
-		swap(corners[1], corners[2]);
-		swap(ds[1], ds[2]);
-	}
-	if (ds[1][corners[2]] != side) {
-		swap(corners[2], corners[3]);
-		swap(ds[2], ds[3]);
-	}
-	assert(ds[2][corners[3]] == side);
-	assert(ds[3][corners[0]] == side);
-	vector<pair<int, int>> coords(n);
-	for (int i = 0; i < n; ++i) {
-		if (a[i].empty()) {
-			continue;
+	for (const auto& c : conds) {
+		if (c.c.empty()) {
+			A[cur][get_idx(c.a)] -= 1;
+			A[cur][get_idx(c.b)] += 1;
+			Bx[cur] += c.dx;
+			By[cur] += c.dy;
+		} else {
+			A[cur][get_idx(c.a)] += 1;
+			A[cur][get_idx(c.b)] -= 2;
+			A[cur][get_idx(c.c)] += 1;
 		}
-		int x_plus_y = ds[0][i];
-		int x_plus_side_minus_y = ds[1][i];
-		int x = (x_plus_y + x_plus_side_minus_y - side) / 2;
-		int y = x_plus_y - x;
-		assert(x_plus_y == x + y);
-		assert(x_plus_side_minus_y == x + side - y);
-		coords[i] = {x, y};
-		assert(ds[2][i] == 2 * side - x - y);
-		assert(ds[3][i] == side - x + y);
+		++cur;
 	}
+	assert(cur == sz);
 
-	// vector<pair<int, int>> need = {{-1, -1}, {11, 20}, {10, 22}, {12, 20}}; // test
-	vector<pair<int, int>> need = {{-1, -1}, {47, 30}, {29, 59}, {56, 35}};
-	assert(!a[1].empty());
-	assert(!a[2].empty());
-	assert(!a[3].empty());
-	auto adjust_and_ok = [&]() {
-		auto dx = need[1].first - coords[1].first;
-		auto dy = need[1].second - coords[1].second;
-		for (auto& [x, y] : coords) {
-			x += dx;
-			y += dy;
-		}
-		assert(coords[1] == need[1]);
-		return coords[2] == need[2] && coords[3] == need[3];
-	};
-	for ([[maybe_unused]] int orient : {0, 1}) {
-		for ([[maybe_unused]] int rot = 0; rot < 4; ++rot) {
-			if (adjust_and_ok()) {
-				break;
-			}
-			for (auto& [x, y] : coords) {
-				swap(x, y);
-				x = -x;
-			}
-		}
-		if (adjust_and_ok()) {
-			break;
-		}
-		for ([[maybe_unused]] auto& [x, y] : coords) {
-			y = -y;
-		}
-	}
-	assert(adjust_and_ok());
-	// cout << coords[7].first << "," << coords[7].second << "\n"; // test 
-	cout << coords[2026].first << "," << coords[2026].second << "\n";
+	auto mat = RectMatrix<double>(sz, n);
+	mat.a = A;
+	const auto xs = *mat.solve_linear_system(Bx);
+	const auto ys = *mat.solve_linear_system(By);
+	const int idx = get_idx("X");
+	cout << (int)round(xs[idx]) << "," << (int)round(ys[idx]) << "\n";
 
 	return 0;
 }
