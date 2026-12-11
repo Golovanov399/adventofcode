@@ -45,124 +45,117 @@ vector<string> read_lines() {
 	return res;
 }
 
-int f(span<string> a) {
-	const int n = a.size();
-	const int m = a[0].size();
-	
-	vector<int> cur;
-	for (int i = 0; i < n; ++i) {
-		for (int j = 0; j < m; ++j) {
-			if (a[i][j] == '@') {
-				cur.push_back(i * m + j);
-			}
-		}
-	}
+struct Op {
+	char type;
+	long long arg;
+	char cond_type;
+	long long cond_arg;
+};
 
-	vector<vector<int>> dist_to_shelter(n, vector<int>(m, -1));
-	{
-		vector<pair<int, int>> q;
-		for (int i = 0; i < n; ++i) {
-			for (int j = 0; j < m; ++j) {
-				if (a[i][j] == 'S') {
-					q.push_back({i, j});
-					dist_to_shelter[i][j] = 0;
-				}
-			}
-		}
-		for (int i = 0; i < (int)q.size(); ++i) {
-			auto [x, y] = q[i];
-			for (int dx = -1; dx <= 1; ++dx) {
-				for (int dy = -1; dy <= 1; ++dy) {
-					if (abs(dx) + abs(dy) != 1) {
-						continue;
-					}
-					int nx = x + dx, ny = y + dy;
-					if (clamp(nx, 0, n - 1) == nx && clamp(ny, 0, m - 1) == ny && a[nx][ny] != '#' && dist_to_shelter[nx][ny] == -1) {
-						dist_to_shelter[nx][ny] = dist_to_shelter[x][y] + 1;
-						q.push_back({nx, ny});
-					}
-				}
-			}
-		}
+long long f(long long x, const Op& op) {
+	if (op.cond_type == '<' && x >= op.cond_arg) {
+		return x;
 	}
-
-	cerr << "doing " << cur.size() << "\n";
-	vector<vector<int>> moves(n * m);
-	for (int x = 0; x < n; ++x) {
-		for (int y = 0; y < m; ++y) {
-			for (int dx = -1; dx <= 1; ++dx) {
-				for (int dy = -1; dy <= 1; ++dy) {
-					if (abs(dx) + abs(dy) != 1) {
-						continue;
-					}
-					int nx = x + dx, ny = y + dy;
-					if (clamp(nx, 0, n - 1) == nx && clamp(ny, 0, m - 1) == ny && a[nx][ny] != '#') {
-						moves[x * m + y].push_back(nx * m + ny);
-					} else {
-						moves[x * m + y].push_back(x * m + y);
-					}
-				}
-			}
-		}
+	if (op.cond_type == '>' && x <= op.cond_arg) {
+		return x;
 	}
-
-	int res = 1e9;
-	auto score = [&](const vector<int>& pos) {
-		int mx = 0;
-		int sm = 0;
-		for (int xy : pos) {
-			mx = max(mx, dist_to_shelter[xy / m][xy % m]);
-			sm += dist_to_shelter[xy / m][xy % m];
-		}
-		return make_pair(mx, sm);
-	};
-	map<vector<int>, int> M;
-	auto a_star = [&](auto rec, int cur_sc, vector<int> pos) -> void {
-		if (auto it = M.find(pos); it != M.end() && it->second <= cur_sc) {
-			return;
-		}
-		M[pos] = cur_sc;
-		const auto scm = score(pos).first;
-		if (cur_sc + scm >= res) {
-			return;
-		}
-		if (scm == 0) {
-			res = cur_sc;
-			return;
-		}
-		array<tuple<int, int, vector<int>>, 4> order;
-		for (int i = 0; i < 4; ++i) {
-			auto npos = pos;
-			for (int& x : npos) {
-				x = moves[x][i];
-			}
-			order[i] = {score(npos).second, i, npos};
-		}
-		sort(all(order));
-		for ([[maybe_unused]] const auto& [i, _, npos] : order) {
-			rec(rec, cur_sc + 1, npos);
-		}
-	};
-	a_star(a_star, 0, cur);
-	return res;
+	if (op.type == '+') {
+		return op.arg + x;
+	} else {
+		return op.arg - x;
+	}
 }
 
+const long long INF = 1e18;
+
 int main() {
-	auto maze = read_lines();
-	maze.push_back("");
-	long long ans = 1;
-	for (int i = 0; i < (int)maze.size(); ++i) {
-		if (maze[i].empty()) {
-			continue;
+	vector<Op> ops;
+	{
+		string line;
+		while (true) {
+			line = read_line();
+			if (line.empty()) {
+				break;
+			}
+			istringstream ss(line);
+			string s;
+			Op op{'?', 0, '?', 0};
+			ss >> s;
+			assert(s == "acc");
+			ss >> s;
+			assert(s == "=");
+			ss >> s;
+			if (s == "acc") {
+				ss >> s;
+				assert(s == "+");
+				op.type = '+';
+				ss >> s;
+				op.arg = stoll(s);
+			} else {
+				op.arg = stoll(s);
+				ss >> s;
+				assert(s == "-");
+				op.type = '-';
+				ss >> s;
+				assert(s == "acc");
+			}
+			if (ss >> s) {
+				assert(s == "if");
+				ss >> s;
+				assert(s == "acc");
+				ss >> op.cond_type;
+				ss >> op.cond_arg;
+			}
+			ops.push_back(op);
 		}
-		int j = i;
-		while (!maze[j].empty()) {
-			++j;
-		}
-		ans *= f({maze.begin() + i, maze.begin() + j});
-		i = j;
 	}
-	cout << ans << "\n";
+
+	map<long long, long long> M;
+	M[-INF] += 1;
+	M[+INF] -= 1;
+	for (const auto& op : ops) {
+		map<long long, long long> N;
+		long long cur = 0;
+		long long last = LLONG_MIN;
+		auto add = [&](long long x, long long y, long long ad) {
+			N[min(x, y)] += cur;
+			N[max(x, y) + 1] -= cur;
+		};
+		for (auto [t, v] : M) {
+			if (cur) {
+				assert(cur > 0);
+				if (op.cond_type == '<' && op.cond_arg > last && op.cond_arg < t) {
+					add(f(last, op), f(op.cond_arg - 1, op), cur);
+					add(f(t - 1, op), f(op.cond_arg, op), cur);
+				} else if (op.cond_type == '>' && op.cond_arg >= last && op.cond_arg < t - 1) {
+					add(f(last, op), f(op.cond_arg, op), cur);
+					add(f(t - 1, op), f(op.cond_arg + 1, op), cur);
+				} else {
+					add(f(last, op), f(t - 1, op), cur);
+				}
+			}
+			last = t;
+			cur += v;
+		}
+		for (auto it = N.begin(); it != N.end();) {
+			if (it->second == 0) {
+				++it;
+				N.erase(prev(it));
+			} else {
+				++it;
+			}
+		}
+		M.swap(N);
+	}
+	long long cur = 0;
+	for (auto [k, v] : M) {
+		if (k > 2026) {
+			cout << cur << "\n";
+			return 0;
+		}
+		cur += v;
+	}
+	cout << cur << "\n";
 
 	return 0;
 }
